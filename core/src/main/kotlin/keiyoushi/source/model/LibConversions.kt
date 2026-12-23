@@ -8,6 +8,8 @@ import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.absoluteValue
 import kotlin.math.truncate
+import eu.kanade.tachiyomi.source.model.Comment as LibComment
+import eu.kanade.tachiyomi.source.model.CommentsPage as LibCommentsPage
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
@@ -179,6 +181,22 @@ internal fun LibPage.toCore(): Page = Page(index, url, imageUrl, musicKey = if (
 internal fun MangasPage.toLib(): LibMangasPage = LibMangasPage(mangas.map { it.toLib() }, hasNextPage)
 
 internal fun LibMangasPage.toCore(): MangasPage = MangasPage(mangas.map { it.toCore() }, hasNextPage)
+
+// Not checked in AppSupport: only an app that has the comment classes asks for one
+internal fun CommentsPage.toLib(): LibCommentsPage = LibCommentsPage(comments.map { it.toLib() }, nextPage)
+
+private fun Comment.toLib(): LibComment = LibComment(
+    id = id,
+    author = author,
+    body = body,
+    avatarUrl = avatarUrl,
+    postedAt = postedAt,
+    likes = likes,
+    dislikes = dislikes,
+    rating = rating,
+    replies = replies.map { it.toLib() },
+    replyCount = replyCount,
+)
 
 // As the app splits a pre-1.7 joined value
 private fun String?.splitList(): List<String> = this?.split(", ")?.map { it.trim() }?.filterNot { it.isBlank() }?.distinct().orEmpty()

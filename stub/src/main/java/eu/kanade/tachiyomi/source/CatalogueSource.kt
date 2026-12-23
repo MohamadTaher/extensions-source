@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.source
 
+import eu.kanade.tachiyomi.source.model.CommentsPage
+import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 
 @Suppress("Unused")
@@ -40,4 +42,51 @@ interface CatalogueSource : Source {
      * @throws UnsupportedOperationException if a source doesn't support related mangas.
      */
     suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = throw UnsupportedOperationException("Unsupported!")
+
+    /**
+     * Whether the source provides comments.
+     * Only supported on apps that show comments
+     * @default false
+     */
+    val supportsComments: Boolean get() = false
+
+    /**
+     * Whether the source provides reviews of mangas.
+     * Only supported on apps that show comments
+     * @default false
+     */
+    val supportsReviews: Boolean get() = false
+
+    /**
+     * Fetch a page of comments.
+     * Only supported on apps that show comments
+     *
+     * @param manga the manga to get comments of.
+     * @param chapter the chapter to get comments of, or null for those on the manga itself.
+     * @param page the previous page's [CommentsPage.nextPage], or null for the first page.
+     * @throws UnsupportedOperationException if a source doesn't support comments.
+     */
+    suspend fun fetchCommentList(manga: SManga, chapter: SChapter?, page: String?): CommentsPage = throw UnsupportedOperationException("Unsupported!")
+
+    /**
+     * Fetch a page of reviews.
+     * Only supported on apps that show comments
+     *
+     * @param manga the manga to get reviews of.
+     * @param page the previous page's [CommentsPage.nextPage], or null for the first page.
+     * @throws UnsupportedOperationException if a source doesn't support reviews.
+     */
+    suspend fun fetchReviewList(manga: SManga, page: String?): CommentsPage = throw UnsupportedOperationException("Unsupported!")
+
+    /**
+     * Fetch a page of replies to a comment, a review or another reply.
+     * Only supported on apps that show comments
+     *
+     * @param manga the manga the comment is on.
+     * @param chapter the chapter the comment is on, or null if it is on the manga itself.
+     * @param commentId the id of the comment to get replies to.
+     * @param page the previous page's [CommentsPage.nextPage], or null for the first page.
+     * @throws UnsupportedOperationException if a source doesn't support comments.
+     */
+    suspend fun fetchReplyList(manga: SManga, chapter: SChapter?, commentId: String, page: String?): CommentsPage = throw UnsupportedOperationException("Unsupported!")
 }

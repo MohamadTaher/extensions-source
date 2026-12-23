@@ -384,6 +384,7 @@ Set these regardless of the app. Apps built on an older tachiyomix handle them a
 | `SChapter.thumbnail`                                      | Not shown.                                                          |
 | `SChapter.hasMusic`, `Page.musicKey`                      | No music; ` ♫` is appended to the chapter name.                     |
 | `supportsRelatedMangas`, `getRelatedMangaList`            | Not called, except on Komikku.                                      |
+| `supportsComments`, `supportsReviews` and their lists     | Not called, except on apps that show comments.                      |
 
 ### Misc notes
 

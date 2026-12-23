@@ -148,4 +148,24 @@ class LibConversionsTest {
         assertEquals(" Story. ", SManga("/a", "Title", description = " Story. ").libDescription())
         assertEquals(null, SManga("/a", "Title").libDescription())
     }
+
+    @Test
+    fun `comments keep their fields, and their replies at every depth`() {
+        val reply = Comment("2", "Bo", "Second", replies = listOf(Comment("3", "Cy", "Third")), replyCount = 4)
+        val comment = Comment("1", "Ann", "First", "https://a/1.png", 5, likes = 7, dislikes = 2, rating = 90, replies = listOf(reply))
+        val page = CommentsPage(listOf(comment), nextPage = "20").toLib()
+        val libComment = page.comments.single()
+        assertEquals("20", page.nextPage)
+        assertEquals(listOf("1", "Ann", "First", "https://a/1.png"), listOf(libComment.id, libComment.author, libComment.body, libComment.avatarUrl))
+        assertEquals(listOf<Any?>(5L, 7L, 2L, 90, 1), listOf(libComment.postedAt, libComment.likes, libComment.dislikes, libComment.rating, libComment.replyCount))
+        assertEquals(4, libComment.replies.single().replyCount)
+        assertEquals("3", libComment.replies.single().replies.single().id)
+    }
+
+    @Test
+    fun `a site's missing counts stay unknown`() {
+        val comment = CommentsPage(listOf(Comment("1", "Ann", "First")), nextPage = null).toLib().comments.single()
+        assertEquals(listOf(null, null, null), listOf(comment.likes, comment.dislikes, comment.rating))
+        assertEquals(0, comment.replyCount)
+    }
 }

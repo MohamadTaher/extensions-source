@@ -17,6 +17,7 @@ import keiyoushi.network.fetch
 import keiyoushi.network.kind
 import keiyoushi.source.internal.AppSupport
 import keiyoushi.source.internal.once
+import keiyoushi.source.model.CommentsPage
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
@@ -60,6 +61,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
+import eu.kanade.tachiyomi.source.model.CommentsPage as LibCommentsPage
 import eu.kanade.tachiyomi.source.model.MangasPage as LibMangasPage
 import eu.kanade.tachiyomi.source.model.Page as LibPage
 import eu.kanade.tachiyomi.source.model.SChapter as LibSChapter
@@ -499,6 +501,63 @@ abstract class KeiSource : HttpSource() {
     open suspend fun getRelatedMangaList(manga: SManga): List<SManga> = emptyList()
 
     final override suspend fun fetchRelatedMangaList(manga: LibSManga): List<LibSManga> = getRelatedMangaList(manga.toCore()).map { it.toLib() }
+
+    /**
+     * Whether the source supports retrieving comments, on manga, chapters or both.
+     *
+     * Only works on apps that show comments
+     */
+    override val supportsComments get() = false
+
+    /**
+     * Whether the source supports retrieving reviews of manga.
+     *
+     * Only works on apps that show comments
+     */
+    override val supportsReviews get() = false
+
+    /**
+     * Fetches a page of comments.
+     *
+     * Only works on apps that show comments
+     *
+     * @param manga The manga.
+     * @param chapter The chapter to fetch the comments of, or `null` for those on the manga itself.
+     * @param page The previous page's [CommentsPage.nextPage], or `null` for the first page.
+     * @return A [CommentsPage], empty if the site has no comments there.
+     */
+    open suspend fun getCommentList(manga: SManga, chapter: SChapter?, page: String?): CommentsPage = CommentsPage(emptyList(), null)
+
+    final override suspend fun fetchCommentList(manga: LibSManga, chapter: LibSChapter?, page: String?): LibCommentsPage = getCommentList(manga.toCore(), chapter?.toCore(), page).toLib()
+
+    /**
+     * Fetches a page of reviews.
+     *
+     * Only works on apps that show comments
+     *
+     * @param manga The manga.
+     * @param page The previous page's [CommentsPage.nextPage], or `null` for the first page.
+     * @return A [CommentsPage] of the reviews.
+     */
+    open suspend fun getReviewList(manga: SManga, page: String?): CommentsPage = CommentsPage(emptyList(), null)
+
+    final override suspend fun fetchReviewList(manga: LibSManga, page: String?): LibCommentsPage = getReviewList(manga.toCore(), page).toLib()
+
+    /**
+     * Fetches a page of replies to a comment, a review or another reply. Only called when a comment's `replyCount` is
+     * higher than the number of `replies` it came with.
+     *
+     * Only works on apps that show comments
+     *
+     * @param manga The manga the comment is on.
+     * @param chapter The chapter the comment is on, or `null` if it is on the manga itself.
+     * @param commentId The id of the comment.
+     * @param page The previous page's [CommentsPage.nextPage], or `null` for the first page.
+     * @return A [CommentsPage] of all the replies, including those the comment came with.
+     */
+    open suspend fun getReplyList(manga: SManga, chapter: SChapter?, commentId: String, page: String?): CommentsPage = CommentsPage(emptyList(), null)
+
+    final override suspend fun fetchReplyList(manga: LibSManga, chapter: LibSChapter?, commentId: String, page: String?): LibCommentsPage = getReplyList(manga.toCore(), chapter?.toCore(), commentId, page).toLib()
 
     /**
      * Returns the absolute web URL for the provided manga.
