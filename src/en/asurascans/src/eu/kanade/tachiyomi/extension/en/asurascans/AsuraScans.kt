@@ -14,6 +14,7 @@ import keiyoushi.network.Fetch
 import keiyoushi.network.get
 import keiyoushi.network.rateLimit
 import keiyoushi.source.KeiSource
+import keiyoushi.source.model.CommentsPage
 import keiyoushi.source.model.MangasPage
 import keiyoushi.source.model.Page
 import keiyoushi.source.model.SChapter
@@ -266,40 +267,52 @@ abstract class AsuraScans :
 
     // ============================= Comments ==============================
 
-    // Read by apps that show comments, which look these two up by name and exchange JSON with them.
-    @Suppress("unused")
-    fun getCommentFeeds(): String = listOf(
-        CommentFeed("comments", "Comments", listOf("manga", "chapter"), lazyReplies = true),
-        CommentFeed("reviews", "Reviews", listOf("manga"), lazyReplies = true),
-    ).toJsonString()
+    override val supportsComments get() = true
 
-    @Suppress("unused")
-    suspend fun getComments(request: String): String {
-        val query = request.parseAs<CommentRequest>()
-        if (query.parent != null) {
-            val replies = client.get("$apiUrl/comments/${query.parent}/replies", Fetch.XHR).parseAs<List<CommentDto>>()
-            return CommentPage(replies.map { it.toComment() }, hasNextPage = false, total = null).toJsonString()
-        }
-
-        val slug = getMangaSlug(query.manga.url)
-        val path = if (query.chapter == null) {
-            val series = client.get("$apiUrl/series/$slug", Fetch.XHR).parseAs<SeriesDto>().series
-            "series/${series.id.content}"
+    override suspend fun getCommentList(manga: SManga, chapter: SChapter?, page: String?): CommentsPage {
+        val slug = getMangaSlug(manga.url)
+        val path = if (chapter == null) {
+            "series/${getSeriesId(slug)}"
         } else {
-            val number = query.chapter.url.substringAfter("/chapter/")
-            val chapter = client.get("$apiUrl/series/$slug/chapters", Fetch.XHR)
+            val number = chapter.url.substringAfter("/chapter/")
+            val chapterId = client.get("$apiUrl/series/$slug/chapters", Fetch.XHR)
                 .parseAs<DataDto<List<ChapterIdDto>>>().data.orEmpty()
-                .find { it.numberText == number }
+                .find { it.numberText == number }?.id
                 ?: throw Exception("Chapter $number was not found")
-            "chapters/${chapter.id.content}"
+            "chapters/${chapterId.content}"
         }
-        val url = "$apiUrl/$path/comments".toHttpUrl().newBuilder().apply {
-            addQueryParameter("limit", PER_PAGE_LIMIT.toString())
-            addQueryParameter("offset", ((query.page - 1) * PER_PAGE_LIMIT).toString())
-            if (query.feed == "reviews") addQueryParameter("reviews", "1")
-        }.build()
 
-        return client.get(url, Fetch.XHR).parseAs<CommentsDto>().toCommentPage().toJsonString()
+        return getCommentsPage(path, page, reviews = false)
+    }
+
+    override val supportsReviews get() = true
+
+    override suspend fun getReviewList(manga: SManga, page: String?): CommentsPage {
+        val seriesId = getSeriesId(getMangaSlug(manga.url))
+
+        return getCommentsPage("series/$seriesId", page, reviews = true)
+    }
+
+    override suspend fun getReplyList(manga: SManga, chapter: SChapter?, commentId: String, page: String?): CommentsPage {
+        val replies = client.get("$apiUrl/comments/$commentId/replies", Fetch.XHR).parseAs<List<CommentDto>>()
+
+        return CommentsPage(replies.map { it.toComment() }, nextPage = null)
+    }
+
+    private suspend fun getSeriesId(slug: String): String = client.get("$apiUrl/series/$slug", Fetch.XHR)
+        .parseAs<SeriesDto>().series.id.content
+
+    private suspend fun getCommentsPage(path: String, page: String?, reviews: Boolean): CommentsPage {
+        val offset = page?.toInt() ?: 0
+        val url = "$apiUrl/$path/comments".toHttpUrl().newBuilder().apply {
+            addQueryParameter("offset", offset.toString())
+            addQueryParameter("limit", PER_PAGE_LIMIT.toString())
+            if (reviews) addQueryParameter("reviews", "1")
+        }.build()
+        val result = client.get(url, Fetch.XHR).parseAs<DataDto<List<CommentDto>>>()
+        val nextPage = (offset + PER_PAGE_LIMIT).toString().takeIf { result.meta?.hasMore == true }
+
+        return CommentsPage(result.data.orEmpty().map { it.toComment() }, nextPage)
     }
 
     // ============================== Filters ==============================
